@@ -840,24 +840,22 @@ function App() {
             <ul>
               <li>
                 <code className="dwca-term">scientificName</code>
-              </li>
-              <li>
                 <code className="dwca-term">decimalLongitude</code>
                 <code className="dwca-term">decimalLatitude</code>
-                <span>
-                  Taken from the occurrence, or inherited from the event and its parent events.
-                </span>
               </li>
             </ul>
             <h2>Optional</h2>
             <ul>
               <li>
                 <code className="dwca-term">scientificNameID</code>
-                <span>A WoRMS LSID. Supplying it skips name matching and speeds up processing.</span>
+                <code className="dwca-term">taxonRank</code>
+                <span>Supplying WoRMS LSIDs speeds up processing. Only species level records are scored.</span>
               </li>
               <li>
-                <code className="dwca-term">taxonRank</code>
-                <span>Only species-level rows are scored.</span>
+                <code className="dwca-term">DNADerivedData</code>
+                <span>
+                  A DNADerivedData extension file can be included to attach sequences to occurrences.
+                </span>
               </li>
             </ul>
           </aside>
