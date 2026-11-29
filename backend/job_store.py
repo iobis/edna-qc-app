@@ -232,6 +232,25 @@ def mark_failed(job_id: str, error: str) -> None:
         conn.commit()
 
 
+def mark_stale_running_jobs_failed(reason: str = "Worker restarted before completion") -> int:
+    """Fail any jobs left in running state after a worker restart/crash."""
+    finished_at = _utcnow_iso()
+    with _connect() as conn:
+        updated = conn.execute(
+            """
+            UPDATE jobs
+            SET status = 'failed',
+                finished_at = ?,
+                error = ?,
+                message = NULL
+            WHERE status = 'running'
+            """,
+            (finished_at, reason),
+        )
+        conn.commit()
+    return int(updated.rowcount or 0)
+
+
 def delete_job(job_id: str) -> None:
     with _connect() as conn:
         conn.execute("DELETE FROM jobs WHERE id = ?", (job_id,))

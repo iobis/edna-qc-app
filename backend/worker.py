@@ -8,6 +8,7 @@ from job_storage import cleanup_job_input, load_job_input, load_job_source_url
 from job_store import (
     claim_next_job,
     init_db,
+    mark_stale_running_jobs_failed,
     mark_completed,
     mark_failed,
     prune_finished_jobs,
@@ -148,6 +149,11 @@ def process_job(job: dict) -> None:
 
 def run_worker() -> None:
     init_db()
+    recovered = mark_stale_running_jobs_failed()
+    if recovered:
+        logger.warning(
+            "Recovered %s stale running job(s) after worker restart", recovered
+        )
     logger.info("Worker started (serial processing, poll interval %.1fs)", POLL_INTERVAL_SECONDS)
 
     while True:
