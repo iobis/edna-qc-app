@@ -860,14 +860,27 @@ function DensityMap({ geojson, records, aphiaid, scientificName, lon, lat }) {
                 .sort((a, b) => (a.properties?.rank ?? 0) - (b.properties?.rank ?? 0))
                 .map((feature) => {
                   const id = String(feature.properties?.aphiaid ?? '');
+                  const name = feature.properties?.scientificName;
                   return (
-                    <li key={id}>
+                    <li key={id || name}>
                       <span
                         className="congener-swatch"
                         style={{ background: feature.properties?.color || '#5b9bff' }}
                         aria-hidden="true"
                       />
-                      <em>{feature.properties?.scientificName}</em>
+                      {id ? (
+                        <a
+                          className="congener-legend-link"
+                          href={`https://obis.org/taxon/${id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={name ? `Open ${name} on OBIS` : 'Open on OBIS'}
+                        >
+                          <em>{name}</em>
+                        </a>
+                      ) : (
+                        <em>{name}</em>
+                      )}
                     </li>
                   );
                 })}

@@ -909,6 +909,14 @@ tr[data-row-key] {
   font-style: italic;
 }
 
+.congener-legend-link {
+  color: var(--accent);
+}
+
+.congener-legend-link:hover {
+  color: var(--accent-hover);
+}
+
 .congener-swatch {
   display: inline-block;
   width: 18px;
