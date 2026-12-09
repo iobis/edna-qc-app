@@ -36,6 +36,7 @@ export default function ScoreDotPlot({ occurrences, onPointClick }) {
         return {
           key: `${occ.aphiaid ?? 'na'}|${occ.decimalLongitude ?? 'na'}|${occ.decimalLatitude ?? 'na'}|${index}`,
           name: occ.scientificName || String(occ.aphiaid || 'Unknown'),
+          phylum: occ.phylum || '',
           density,
           suitability,
           score,
@@ -127,6 +128,7 @@ export default function ScoreDotPlot({ occurrences, onPointClick }) {
               setHover({
                 key: p.key,
                 name: p.name,
+                phylum: p.phylum,
                 density: p.density,
                 suitability: p.suitability,
                 score: p.score,
@@ -178,6 +180,9 @@ export default function ScoreDotPlot({ occurrences, onPointClick }) {
           style={{ left: hover.x + 12, top: hover.y + 12 }}
         >
           <div className="score-dotplot-tooltip-name">{hover.name}</div>
+          {hover.phylum ? (
+            <div className="score-dotplot-tooltip-meta">{hover.phylum}</div>
+          ) : null}
           <div className="score-dotplot-tooltip-meta">
             Density {Number(hover.density).toFixed(3)} · Suitability{' '}
             {Number(hover.suitability).toFixed(3)}

@@ -392,6 +392,14 @@ a:hover {
   width: 22rem;
 }
 
+.table-filter-spacing {
+  min-width: 8.5rem;
+}
+
+.table-filter-spacing .form-select {
+  width: 8.5rem;
+}
+
 .table-filter-count {
   margin-left: auto;
   padding-bottom: 0.45rem;

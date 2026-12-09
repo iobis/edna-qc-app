@@ -43,6 +43,74 @@ const combinedScore = (occurrence) => {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 };
 
+const SPACING_OPTIONS = [
+  { value: '50', label: '50 km' },
+  { value: '100', label: '100 km' },
+  { value: '500', label: '500 km' },
+];
+
+const EARTH_RADIUS_KM = 6371;
+
+const toRadians = (degrees) => (degrees * Math.PI) / 180;
+
+const distanceKm = (lon1, lat1, lon2, lat2) => {
+  const dLat = toRadians(lat2 - lat1);
+  const dLon = toRadians(lon2 - lon1);
+  const lat1Rad = toRadians(lat1);
+  const lat2Rad = toRadians(lat2);
+  const haversine = Math.sin(dLat / 2) ** 2
+    + Math.cos(lat1Rad) * Math.cos(lat2Rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(haversine)));
+};
+
+const annotationKey = (occurrence) => {
+  const aphiaid = occurrence.aphiaid ?? 'na';
+  const lon = occurrence.decimalLongitude ?? 'na';
+  const lat = occurrence.decimalLatitude ?? 'na';
+  return `${aphiaid}|${lon}|${lat}`;
+};
+
+const speciesSpacingKey = (occurrence) => {
+  if (occurrence.aphiaid != null && occurrence.aphiaid !== '') {
+    return `id:${occurrence.aphiaid}`;
+  }
+  return `name:${occurrence.scientificName || ''}|${occurrence.scientificNameID || ''}`;
+};
+
+const coordinatePair = (occurrence) => {
+  const lon = Number(occurrence.decimalLongitude);
+  const lat = Number(occurrence.decimalLatitude);
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
+    return null;
+  }
+  return { lon, lat };
+};
+
+const thinBySpacing = (occurrences, spacingKm, pinnedKey, rowKeyFor) => {
+  const distanceLimit = Number(spacingKm);
+  if (!Number.isFinite(distanceLimit) || distanceLimit <= 0) {
+    return occurrences;
+  }
+  const anchors = new Map();
+  return occurrences.filter((occurrence) => {
+    const point = coordinatePair(occurrence);
+    const pinned = pinnedKey != null && rowKeyFor(occurrence) === pinnedKey;
+    if (!point) {
+      return true;
+    }
+    const key = speciesSpacingKey(occurrence);
+    const prior = anchors.get(key) || [];
+    const nearby = prior.some((anchor) => (
+      distanceKm(point.lon, point.lat, anchor.lon, anchor.lat) <= distanceLimit
+    ));
+    if (!nearby) {
+      prior.push(point);
+      anchors.set(key, prior);
+    }
+    return pinned || !nearby;
+  });
+};
+
 const getBadgeStyle = (value, colorScale) => {
   const numValue = parseFloat(value) || 0;
   const color = colorScale(numValue);
@@ -239,15 +307,12 @@ function App() {
   const [phylumFilter, setPhylumFilter] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [geneFilter, setGeneFilter] = useState('');
+  const [spacingKm, setSpacingKm] = useState('500');
+  const [pinnedRowKey, setPinnedRowKey] = useState(null);
 
   const ANNOTATIONS_STORAGE_KEY = 'occurrenceAnnotations';
 
-  const getAnnotationKey = (occurrence) => {
-    const aphiaid = occurrence.aphiaid ?? 'na';
-    const lon = occurrence.decimalLongitude ?? 'na';
-    const lat = occurrence.decimalLatitude ?? 'na';
-    return `${aphiaid}|${lon}|${lat}`;
-  };
+  const getAnnotationKey = (occurrence) => annotationKey(occurrence);
 
   const COLUMN_COUNT = ANNOTATIONS_ENABLED ? 11 : 9;
 
@@ -325,6 +390,11 @@ function App() {
       });
   }, [analyzedOccurrences, phylumFilter, classFilter, geneFilter]);
 
+  const visibleOccurrences = useMemo(
+    () => thinBySpacing(filteredOccurrences, spacingKm, pinnedRowKey, annotationKey),
+    [filteredOccurrences, spacingKm, pinnedRowKey]
+  );
+
   const geneStillValid = (gene, phylum, className) => {
     if (!gene) {
       return true;
@@ -349,17 +419,25 @@ function App() {
     setPhylumFilter(value);
     setClassFilter(nextClass);
     setGeneFilter((current) => (geneStillValid(current, value, nextClass) ? current : ''));
+    setPinnedRowKey(null);
   };
 
   const handleClassFilter = (value) => {
     setClassFilter(value);
     setGeneFilter((current) => (geneStillValid(current, phylumFilter, value) ? current : ''));
+    setPinnedRowKey(null);
+  };
+
+  const handleSpacing = (value) => {
+    setSpacingKm(value);
+    setPinnedRowKey(null);
   };
 
   useEffect(() => {
     setPhylumFilter('');
     setClassFilter('');
     setGeneFilter('');
+    setPinnedRowKey(null);
   }, [uploadResult]);
 
   useEffect(() => {
@@ -818,6 +896,7 @@ function App() {
       plotScrollRef.current = window.scrollY;
     }
     setPlotReturn({ scrollY: plotScrollRef.current, rowKey });
+    setPinnedRowKey(rowKey);
     if (expandedRow !== rowKey) {
       void openOccurrenceRow(rowKey, occurrence);
     }
@@ -1034,7 +1113,10 @@ function App() {
                   <select
                     className="form-select"
                     value={geneFilter}
-                    onChange={(event) => setGeneFilter(event.target.value)}
+                    onChange={(event) => {
+                      setGeneFilter(event.target.value);
+                      setPinnedRowKey(null);
+                    }}
                   >
                     <option value="">All</option>
                     {geneOptions.map((name) => (
@@ -1042,8 +1124,21 @@ function App() {
                     ))}
                   </select>
                 </label>
+                <label className="table-filter table-filter-spacing">
+                  <span>Spatial binning</span>
+                  <select
+                    className="form-select"
+                    value={spacingKm}
+                    onChange={(event) => handleSpacing(event.target.value)}
+                    title="Hide later rows of the same species within this distance. The lowest score in each neighborhood stays."
+                  >
+                    {SPACING_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
                 <span className="table-filter-count">
-                  {filteredOccurrences.length.toLocaleString()} of {analyzedOccurrences.length.toLocaleString()}
+                  {visibleOccurrences.length.toLocaleString()} of {analyzedOccurrences.length.toLocaleString()}
                 </span>
               </div>
               <div className="table-wrap">
@@ -1075,7 +1170,7 @@ function App() {
                         </td>
                       </tr>
                     )}
-                    {filteredOccurrences.map((occurrence) => {
+                    {visibleOccurrences.map((occurrence) => {
                         const rowKey = getAnnotationKey(occurrence);
                         const annotationData = annotations[rowKey] || { annotation: '', comments: '' };
                         const annotationValue = annotationData.annotation || '';

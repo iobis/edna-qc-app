@@ -89,7 +89,8 @@ def process_job(job: dict) -> None:
         wilderlab_files = find_wilderlab_xlsx_files(files_data)
         if wilderlab_files:
             processing_result = process_wilderlab_files(
-                files_data, on_status=set_message
+                files_data,
+                on_status=set_message,
             )
         else:
             xlsx_files = [
@@ -103,7 +104,8 @@ def process_job(job: dict) -> None:
                     f"exports are supported. Rejected: {', '.join(xlsx_files)}"
                 )
             processing_result = process_uploaded_files(
-                files_data, on_status=set_message
+                files_data,
+                on_status=set_message,
             )
 
         if not processing_result.get("occurrence_file_found") and not processing_result.get(

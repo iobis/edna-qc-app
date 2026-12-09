@@ -20,7 +20,6 @@ def _report(on_status: Optional[StatusCallback], message: str) -> None:
 WORMS_BATCH_URL = "https://www.marinespecies.org/rest/AphiaRecordsByAphiaIDs"
 WORMS_MATCH_NAMES_URL = "https://www.marinespecies.org/rest/AphiaRecordsByMatchNames"
 
-
 def find_occurrence_file(filenames: List[str]) -> Optional[str]:
     """
     Find a file matching occurrence pattern (case-insensitive).
@@ -462,13 +461,17 @@ def parse_separated_file(content: bytes, delimiter: Optional[str] = None) -> Tup
     return rows, delimiter
 
 
-def extract_species_occurrences(parsed_data: List[Dict], name_matches: Optional[Dict[str, Dict]] = None) -> List[Dict]:
+def extract_species_occurrences(
+    parsed_data: List[Dict],
+    name_matches: Optional[Dict[str, Dict]] = None,
+) -> List[Dict]:
     """
     Extract unique species occurrences from parsed data.
     Requires scientificName. Coordinates (decimalLongitude / decimalLatitude) are
     optional at the column level but rows without resolvable coords get None.
     scientificNameID is optional - if missing, will use name_matches if provided.
-    Coordinates are rounded to 1 decimal place, and only unique combinations are returned.
+    Coordinates are rounded to 0.1 degrees, and only unique species/location
+    combinations are returned.
     
     Args:
         parsed_data: List of dictionaries from parsed file
@@ -537,7 +540,10 @@ def extract_species_occurrences(parsed_data: List[Dict], name_matches: Optional[
                 max_lon = round(lon + 0.05, 1)
                 min_lat = round(lat - 0.05, 1)
                 max_lat = round(lat + 0.05, 1)
-                footprint_wkt = f"POLYGON(({min_lon} {min_lat}, {max_lon} {min_lat}, {max_lon} {max_lat}, {min_lon} {max_lat}, {min_lon} {min_lat}))"
+                footprint_wkt = (
+                    f"POLYGON(({min_lon} {min_lat}, {max_lon} {min_lat}, "
+                    f"{max_lon} {max_lat}, {min_lon} {max_lat}, {min_lon} {min_lat}))"
+                )
             
             unique_occurrences[key] = {
                 'scientificName': scientific_name,
