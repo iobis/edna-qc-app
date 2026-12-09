@@ -26,6 +26,23 @@ const genesForOccurrence = (occurrence) => {
     .filter(Boolean);
 };
 
+const finiteScore = (value) => {
+  if (value == null || value === '') {
+    return null;
+  }
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+};
+
+const combinedScore = (occurrence) => {
+  const values = [finiteScore(occurrence.density), finiteScore(occurrence.suitability)]
+    .filter((value) => value != null);
+  if (!values.length) {
+    return null;
+  }
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+};
+
 const getBadgeStyle = (value, colorScale) => {
   const numValue = parseFloat(value) || 0;
   const color = colorScale(numValue);
@@ -289,9 +306,22 @@ function App() {
       })
       .slice()
       .sort((a, b) => {
-        const da = a.density ?? Infinity;
-        const db = b.density ?? Infinity;
-        return da - db;
+        const scoreA = combinedScore(a);
+        const scoreB = combinedScore(b);
+        if (scoreA == null && scoreB == null) {
+          return (a.scientificName || '').localeCompare(b.scientificName || '');
+        }
+        if (scoreA == null) {
+          return 1;
+        }
+        if (scoreB == null) {
+          return -1;
+        }
+        const diff = scoreA - scoreB;
+        if (diff !== 0) {
+          return diff;
+        }
+        return (a.scientificName || '').localeCompare(b.scientificName || '');
       });
   }, [analyzedOccurrences, phylumFilter, classFilter, geneFilter]);
 
@@ -1101,7 +1131,7 @@ function App() {
                               )}
                             </td>
                             <td>
-                              {occurrence.density != null ? (
+                              {finiteScore(occurrence.density) != null ? (
                                 <span className="badge" style={getBadgeStyle(occurrence.density, interpolateSpectral)}>
                                   {Number(occurrence.density).toFixed(4)}
                                 </span>
@@ -1110,7 +1140,7 @@ function App() {
                               )}
                             </td>
                             <td>
-                              {occurrence.suitability != null ? (
+                              {finiteScore(occurrence.suitability) != null ? (
                                 <span className="badge" style={getBadgeStyle(occurrence.suitability, interpolateSpectral)}>
                                   {Number(occurrence.suitability).toFixed(4)}
                                 </span>
